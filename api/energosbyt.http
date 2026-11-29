@@ -60,7 +60,7 @@ Content-Type: application/json
 
 {"gauge_id":2}
 
-### 7. Ошибочное показание — 201, затем удаляется SQL-командой из README
+### 7. Ошибочное показание — 201, затем удаляется SQL-командой из docs/scd.md
 POST {{base}}/realty/1/readings
 Content-Type: application/json
 
