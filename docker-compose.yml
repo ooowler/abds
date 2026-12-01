@@ -15,6 +15,9 @@ x-clickhouse: &clickhouse
     timeout: 5s
     retries: 40
 
+x-keeper-env: &keeper-env
+  CLICKHOUSE_DATA_DIR: /var/lib/clickhouse-keeper
+
 x-keeper: &keeper
   image: clickhouse/clickhouse-keeper:26.7
   mem_limit: 384m
@@ -31,6 +34,7 @@ services:
     <<: *keeper
     container_name: energosbyt_keeper1
     environment:
+      <<: *keeper-env
       KEEPER_ID: "1"
     volumes:
       - *keeper-config
@@ -40,6 +44,7 @@ services:
     <<: *keeper
     container_name: energosbyt_keeper2
     environment:
+      <<: *keeper-env
       KEEPER_ID: "2"
     volumes:
       - *keeper-config
@@ -49,6 +54,7 @@ services:
     <<: *keeper
     container_name: energosbyt_keeper3
     environment:
+      <<: *keeper-env
       KEEPER_ID: "3"
     volumes:
       - *keeper-config
