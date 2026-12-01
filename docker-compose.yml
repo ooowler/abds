@@ -1,5 +1,6 @@
 x-ch-env: &ch-env
   CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE}
+  CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
 
 x-clickhouse: &clickhouse
   image: clickhouse/clickhouse-server:26.7
