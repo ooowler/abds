@@ -1,4 +1,6 @@
 *
 !app/
 !app/*.py
+!scripts/
+!scripts/*.py
 !requirements.txt
