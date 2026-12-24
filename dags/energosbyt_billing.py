@@ -142,8 +142,8 @@ def publish(result):
 
 
 @task(trigger_rule="none_failed_min_one_success")
-def summary(path, published, quarantined):
-    result = quarantined if path == "quarantine" else published
+def summary(validation, published, quarantined):
+    result = quarantined if validation["orphans"] else published
     logger.info(
         "Месяц %s, начислено %s, оплачено %s, сирот %s",
         result["month"], result["charged"], result["paid"], result["orphans"],
@@ -166,7 +166,7 @@ def billing():
     quarantined = quarantine(result)
     published = publish(result)
     branch >> [quarantined, published]
-    summary(branch, published, quarantined)
+    summary(result, published, quarantined)
 
 
 energosbyt_billing = billing()
