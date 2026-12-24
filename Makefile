@@ -1,12 +1,16 @@
 .DEFAULT_GOAL = run
-.PHONY: run rund services stop clean gen load setup teardown schema kafka-schema streamer-start streamer-stop
+.PHONY: run rund services stop clean gen load setup teardown schema kafka-schema streamer-start streamer-stop airflow-wait demo-orphan demo-fix
+
+export AIRFLOW_UID := $(shell id -u)
 
 compose = docker compose --env-file .env.local
 
 run:
+	mkdir -p volume/airflow/logs
 	$(compose) up -d --build
 
 rund:
+	mkdir -p volume/airflow/logs
 	$(compose) up --build
 
 services:
@@ -37,7 +41,7 @@ setup:
 	$(MAKE) load
 
 teardown:
-	$(compose) --profile streamer stop streamer
+	$(compose) --profile streamer stop streamer energosbyt_airflow
 	sh scripts/cluster.sh teardown
 
 streamer-start:
@@ -47,3 +51,14 @@ streamer-start:
 streamer-stop:
 	$(compose) --profile streamer stop streamer
 	sh scripts/cluster.sh drain
+
+airflow-wait:
+	set -a && . ./.env.local && set +a && \
+		curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 4 \
+		--max-time 5 "http://127.0.0.1:$$AIRFLOW_PORT/healthz"
+
+demo-orphan:
+	sh scripts/cluster.sh demo-orphan
+
+demo-fix:
+	sh scripts/cluster.sh demo-fix

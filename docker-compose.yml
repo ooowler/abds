@@ -255,3 +255,48 @@ services:
     depends_on:
       energosbyt_kafka:
         condition: service_healthy
+
+  energosbyt_airflow_db:
+    image: postgres:16-alpine
+    container_name: energosbyt_airflow_db
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - ./volume/airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow", "-d", "airflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  energosbyt_airflow:
+    build: ./build/airflow
+    container_name: energosbyt_airflow
+    user: "${AIRFLOW_UID:-50000}:0"
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@energosbyt_airflow_db/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: 4
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Moscow
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://127.0.0.1:8080/execution/
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "${AIRFLOW_USER}:admin"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /var/lib/energosbyt-airflow/passwords.json
+      AIRFLOW__LOGGING__BASE_LOG_FOLDER: /var/lib/energosbyt-airflow/logs
+      AIRFLOW__SCHEDULER__CREATE_CRON_DATA_INTERVALS: "true"
+      AIRFLOW__API__SECRET_KEY: energosbyt-local-api
+      AIRFLOW__API_AUTH__JWT_SECRET: energosbyt-local-execution
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT}:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ./configs/airflow/passwords.json:/opt/airflow/initial-passwords.json:ro
+      - ./configs/airflow/connections.json:/opt/airflow/connections.json:ro
+      - ./volume/airflow:/var/lib/energosbyt-airflow
+    depends_on:
+      energosbyt_airflow_db:
+        condition: service_healthy
