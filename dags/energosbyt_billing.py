@@ -64,7 +64,7 @@ def warehouse():
             host=connection.host,
             port=connection.port,
             username=connection.login,
-            password=connection.password,
+            password=connection.password or "",
             database=connection.schema,
         )
     )
@@ -142,8 +142,8 @@ def publish(result):
 
 
 @task(trigger_rule="none_failed_min_one_success")
-def summary(published, quarantined):
-    result = published or quarantined
+def summary(path, published, quarantined):
+    result = quarantined if path == "quarantine" else published
     logger.info(
         "Месяц %s, начислено %s, оплачено %s, сирот %s",
         result["month"], result["charged"], result["paid"], result["orphans"],
@@ -166,7 +166,7 @@ def billing():
     quarantined = quarantine(result)
     published = publish(result)
     branch >> [quarantined, published]
-    summary(published, quarantined)
+    summary(branch, published, quarantined)
 
 
 energosbyt_billing = billing()
