@@ -1,25 +1,27 @@
 # ЭнергоСбыт
 
-Учебный сервис показаний, счетов и платежей за электричество. В лабораторной №2 ClickHouse работает на трёх шардах с двумя репликами, а новые показания и платежи поступают из Kafka
+Учебный сервис показаний, счетов и платежей за электричество. В лабораторной №2 ClickHouse работает на трёх шардах с двумя репликами, а показания и платежи поступают из Kafka. Лабораторная №3 добавляет ежемесячный расчёт собираемости в Airflow
 
 [![Energosbyt Labs](https://github.com/ooowler/abds/actions/workflows/energosbyt.lab.yml/badge.svg)](https://github.com/ooowler/abds/actions/workflows/energosbyt.lab.yml)
 
 ## Запуск
 
-Нужны Docker с Compose v2, Make и Python 3.10+ для генерации CSV. Если ещё работает одиночный ClickHouse первой лабораторной, остановите его перед запуском кластера, чтобы освободить порты 8123 и 9000
+Нужны Docker с Compose v2, Make и Python 3.10+ для генерации CSV. Перед переходом со старого стека выполните `make stop` на его ветке, чтобы освободить порты. Третья лабораторная использует прежние таблицы фактов и добавляет две собственные
 
 ```sh
 make run
+make airflow-wait
 make setup
-curl -i http://localhost:8081/ping
+curl -i http://localhost:8082/ping
 make streamer-start
 ```
 
 | Сервис | Адрес с хоста |
 | --- | --- |
-| API и Swagger | `localhost:8081`, путь `/docs` для Swagger |
+| API и Swagger | `localhost:8082`, путь `/docs` для Swagger |
 | ClickHouse первого узла | `localhost:8123` (HTTP), `localhost:9000` (native) |
 | Kafka | `localhost:9092` |
+| Airflow | `localhost:8081`, вход из `.env.local` |
 | Kafka UI | `localhost:8080` |
 | Prometheus | `localhost:9090` |
 | [Дашборд ЭнергоСбыт](http://localhost:3000/d/energosbyt) | `localhost:3000`, учётные данные из `.env.local` |
@@ -48,12 +50,41 @@ make streamer-start
 | `fact_meter_readings` | `(realty_id, reading_date)`, месяц показания | Все версии показания за день попадают в одну партицию |
 | `fact_invoice` | `(realty_id, created_at)`, месяц выставления | Счета объекта удобно читать в порядке по дате |
 | `fact_payments` | `(realty_id, created_at)`, месяц срока оплаты счёта | Выборка платежей объекта и агрегация по расчётному периоду |
+| `mart_billing` | `realty_id`, месяц счёта | Месяц пересобирается целиком, внутри партиции строки упорядочены по объекту |
+| `bad_payments` | `(realty_id, invoice_deadline, created_at)`, месяц счёта | Срез карантина обновляется отдельно по каждому месяцу |
 
 В `data/` генерируются 1 000 объектов, 1 000 владельцев, 1 100 счётчиков, 2 версии тарифа, 1 200 строк привязок и 36 000 счетов. За полный период продюсер отправляет 1 096 000 дневных показаний и около 3% корректировок. Часть счетов оплачивается двумя платежами, у каждого десятого счёта остаётся задолженность
 
 ## API
 
 Доступны [примеры HTTP-запросов](api/energosbyt.http). Показания читаются через `fact_meter_readings_dist FINAL`, обе даты периода включены. Платежи читаются через `fact_payments_dist`, сортируются от новых к старым, `count` содержит число платежей объекта до пагинации. Показания и платежи публикуются через Kafka
+
+## Витрина собираемости в Airflow
+
+Откройте Airflow на порту 8081, войдите как `admin/admin` и снимите паузу с `energosbyt_billing` после `make setup`. Расписание запускает DAG в 03:00 по Москве 11-го числа. Месяц берётся из начала интервала прогона, а счета и платежи связываются по паре `(realty_id, deadline)`. Число строк сверяется с числом уникальных объектов со счетами, сумма начислений сверяется с фактом в копейках
+
+| Сценарий | Действие | Ожидаемый результат |
+| --- | --- | --- |
+| Первый прогон ноября | Trigger с логической датой 15 декабря 2023 | `publish` и `summary` зелёные, партиция `202311` |
+| Бэкфилл | Trigger с датами 15 января и 15 февраля 2024 | Появляются `202312` и `202401`, ноябрь остаётся прежним |
+| Повтор | Clear задач ноябрьского прогона | Число строк и суммы ноября совпадают с первым прогоном |
+| Карантин | `make demo-orphan`, затем Clear ноября | `quarantine` и `summary` зелёные, сирота в `bad_payments_dist`, суммы витрины прежние |
+| Исправление данных | `make demo-fix`, затем Clear ноября | Ветка `publish` сбрасывает карантин ноября |
+| Баг пайплайна | В локальной копии уберите расчёт части счетов в `refresh_billing_month` и повторите прогон | `validate_billing` падает с фактическими и ожидаемыми счётчиками после ретраев |
+
+В SQL проверяются суммы и наличие сироты
+
+```sql
+SELECT billing_month, count(), sum(charged), sum(paid), sum(debt)
+FROM energosbyt.mart_billing_dist
+GROUP BY billing_month ORDER BY billing_month;
+
+SELECT realty_id, invoice_deadline, quarantined_at
+FROM energosbyt.bad_payments_dist
+WHERE realty_id = 900000001;
+```
+
+[Условия лабораторной №3](https://github.com/sitnikovik/abds/tree/master/lab/03)
 
 ## Ручная проверка
 

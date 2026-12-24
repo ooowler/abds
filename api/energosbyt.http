@@ -1,4 +1,4 @@
-@base = http://localhost:8081
+@base = http://localhost:8082
 
 ### Доступность
 GET {{base}}/ping

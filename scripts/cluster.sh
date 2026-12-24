@@ -65,6 +65,22 @@ case "$1" in
         printf '%s\n' "$offsets" >&2
         exit 1
         ;;
+    demo-orphan)
+        client 1 --query "INSERT INTO fact_payments_dist
+            SETTINGS insert_distributed_sync = 1, insert_quorum = 2
+            SELECT 900000001, 1, 1200, toDate('2023-12-10'), toDateTime('2023-12-09 12:00:00')
+            WHERE NOT EXISTS (
+                SELECT 1 FROM fact_payments_dist
+                WHERE realty_id = 900000001 AND invoice_deadline = '2023-12-10'
+                    AND created_at = '2023-12-09 12:00:00'
+            )"
+        ;;
+    demo-fix)
+        client 1 --query "ALTER TABLE fact_payments ON CLUSTER energosbyt
+            DELETE WHERE realty_id = 900000001 AND invoice_deadline = '2023-12-10'
+                AND created_at = '2023-12-09 12:00:00'
+            SETTINGS mutations_sync = 2"
+        ;;
     teardown)
         for shard in 1 2 3; do
             client "$((2 * shard - 1))" --multiquery --query "
@@ -73,7 +89,7 @@ case "$1" in
                 DROP TABLE IF EXISTS kafka_gauge_readings_shard$shard SYNC;
                 DROP TABLE IF EXISTS kafka_payments_shard$shard SYNC;"
         done
-        tables="dim_realty dim_gauges dim_tariffs dim_users fact_gauge_bindings fact_meter_readings fact_invoice fact_payments"
+        tables="dim_realty dim_gauges dim_tariffs dim_users fact_gauge_bindings fact_meter_readings fact_invoice fact_payments mart_billing bad_payments"
         for table in $tables; do
             printf 'DROP TABLE IF EXISTS %s_dist ON CLUSTER energosbyt SYNC;\n' "$table"
             printf 'DROP TABLE IF EXISTS %s ON CLUSTER energosbyt SYNC;\n' "$table"
