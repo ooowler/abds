@@ -8,6 +8,7 @@ def query(sql, **parameters):
     settings = {
         "database": os.environ["CLICKHOUSE_DATABASE"],
         "output_format_json_quote_64bit_integers": 0,
+        "optimize_skip_unused_shards": 1,
         **{f"param_{name}": value for name, value in parameters.items()},
     }
     host = os.environ["CLICKHOUSE_HOST"]
@@ -26,8 +27,3 @@ def query(sql, **parameters):
 
 def select(sql, **parameters):
     return [json.loads(line) for line in query(f"{sql} FORMAT JSONEachRow", **parameters).splitlines()]
-
-
-def insert(table, *rows):
-    payload = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
-    query(f"INSERT INTO {table} FORMAT JSONEachRow\n{payload}")

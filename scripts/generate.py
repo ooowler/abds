@@ -16,32 +16,25 @@ TABLES = (
     "dim_tariffs",
     "dim_users",
     "fact_gauge_bindings",
-    "fact_meter_readings",
     "fact_invoice",
 )
 
 
-def write_readings(realty_id, replacement, readings, invoices):
+def daily_usage(realty_id, day_number):
+    return 2 + (realty_id + day_number) % 9, 1 + (realty_id + day_number) % 4
+
+
+def write_invoices(realty_id, replacement, invoices):
     gauge = realty_id
-    day_total = night_total = 0
     month_day = month_night = 0
     for day_number in range((END - START).days):
         reading_date = START + day_number * DAY
         if replacement and reading_date == GAUGE_CHANGE:
             gauge = replacement
-            day_total = night_total = 0
 
-        day_kw = 2 + (realty_id + day_number) % 9
-        night_kw = 1 + (realty_id + day_number) % 4
-        day_total += day_kw
-        night_total += night_kw
+        day_kw, night_kw = daily_usage(realty_id, day_number)
         month_day += day_kw
         month_night += night_kw
-
-        reading_key = (realty_id, realty_id, 1, gauge, reading_date)
-        if (realty_id * 31 + day_number) % 100 < 3:
-            readings.writerow((*reading_key, day_total - 1, night_total, f"{reading_date} 08:00:00"))
-        readings.writerow((*reading_key, day_total, night_total, f"{reading_date} 18:00:00"))
 
         tomorrow = reading_date + DAY
         if tomorrow.month != reading_date.month:
@@ -60,7 +53,7 @@ def generate():
     tariff_changed = f"{TARIFF_CHANGE} 00:00:00"
     gauge_changed = f"{GAUGE_CHANGE} 00:00:00"
     with ExitStack() as files:
-        realties, gauges, tariffs, users, bindings, readings, invoices = [
+        realties, gauges, tariffs, users, bindings, invoices = [
             csv.writer(files.enter_context((DATA / f"{table}.csv").open("w", encoding="utf-8", newline="")),
                        lineterminator="\n")
             for table in TABLES
@@ -90,7 +83,7 @@ def generate():
                 bindings.writerow((realty_id, realty_id, started, -1, 1))
                 bindings.writerow((replacement, realty_id, gauge_changed, 1, 2))
 
-            write_readings(realty_id, replacement, readings, invoices)
+            write_invoices(realty_id, replacement, invoices)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,7 @@
 .DEFAULT_GOAL = run
-.PHONY: run rund services stop clean gen load setup teardown schema
+.PHONY: run rund services stop clean gen load setup teardown schema kafka-schema streamer-start streamer-stop
 
 compose = docker compose --env-file .env.local
-client = $(compose) exec -T clickhouse sh -c 'exec clickhouse-client --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" --database "$$CLICKHOUSE_DATABASE" "$$@"' client
-tables = dim_realty dim_gauges dim_tariffs dim_users fact_gauge_bindings fact_meter_readings fact_invoice
 
 run:
 	$(compose) up -d --build
@@ -15,30 +13,37 @@ services:
 	$(compose) ps
 
 stop:
-	$(compose) down
+	$(compose) --profile streamer down
 
 clean:
-	$(compose) down -v
+	$(compose) --profile streamer down -v
 
 gen:
 	python3 scripts/generate.py
 
 schema:
-	$(compose) up -d --no-recreate --wait clickhouse
-	$(client) --multiquery < scripts/schema.sql
+	sh scripts/cluster.sh schema
+
+kafka-schema:
+	sh scripts/cluster.sh kafka-schema
 
 load:
-	@set -e; for table in $(tables); do test -s "data/$$table.csv"; done
-	$(client) --multiquery --query "$(foreach table,$(tables),TRUNCATE TABLE $(table);)"
-	@set -e; for table in $(tables); do \
-		$(client) --query "INSERT INTO $$table FORMAT CSV" < "data/$$table.csv"; \
-	done
+	sh scripts/cluster.sh load
 
 setup:
 	$(MAKE) schema
+	$(MAKE) kafka-schema
 	$(MAKE) gen
 	$(MAKE) load
 
 teardown:
-	$(client) --multiquery --query "$(foreach table,$(tables),DROP TABLE IF EXISTS $(table) SYNC;)"
-	rm -rf data/
+	$(compose) --profile streamer stop streamer
+	sh scripts/cluster.sh teardown
+
+streamer-start:
+	test -s data/dim_realty.csv -a -s data/fact_invoice.csv -a -s data/fact_gauge_bindings.csv
+	$(compose) up -d --no-deps --pull never streamer
+
+streamer-stop:
+	$(compose) --profile streamer stop streamer
+	sh scripts/cluster.sh drain
