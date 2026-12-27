@@ -1,0 +1,65 @@
+<clickhouse>
+    <remote_servers>
+        <energosbyt>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica>
+                    <host>energosbyt_ch1</host>
+                    <port>9000</port>
+                    <user from_env="CLICKHOUSE_USER" />
+                    <password from_env="CLICKHOUSE_PASSWORD" />
+                </replica>
+                <replica>
+                    <host>energosbyt_ch2</host>
+                    <port>9000</port>
+                    <user from_env="CLICKHOUSE_USER" />
+                    <password from_env="CLICKHOUSE_PASSWORD" />
+                </replica>
+            </shard>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica>
+                    <host>energosbyt_ch3</host>
+                    <port>9000</port>
+                    <user from_env="CLICKHOUSE_USER" />
+                    <password from_env="CLICKHOUSE_PASSWORD" />
+                </replica>
+                <replica>
+                    <host>energosbyt_ch4</host>
+                    <port>9000</port>
+                    <user from_env="CLICKHOUSE_USER" />
+                    <password from_env="CLICKHOUSE_PASSWORD" />
+                </replica>
+            </shard>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica>
+                    <host>energosbyt_ch5</host>
+                    <port>9000</port>
+                    <user from_env="CLICKHOUSE_USER" />
+                    <password from_env="CLICKHOUSE_PASSWORD" />
+                </replica>
+                <replica>
+                    <host>energosbyt_ch6</host>
+                    <port>9000</port>
+                    <user from_env="CLICKHOUSE_USER" />
+                    <password from_env="CLICKHOUSE_PASSWORD" />
+                </replica>
+            </shard>
+        </energosbyt>
+    </remote_servers>
+    <zookeeper>
+        <node index="1">
+            <host>energosbyt_keeper1</host>
+            <port>9181</port>
+        </node>
+        <node index="2">
+            <host>energosbyt_keeper2</host>
+            <port>9181</port>
+        </node>
+        <node index="3">
+            <host>energosbyt_keeper3</host>
+            <port>9181</port>
+        </node>
+    </zookeeper>
+</clickhouse>
