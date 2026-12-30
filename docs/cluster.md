@@ -39,7 +39,7 @@ JSON
 ch 1 --query "SELECT reading_date, day_kw, night_kw
     FROM fact_meter_readings_dist FINAL
     WHERE realty_id = 1 AND reading_date = '2026-10-01'"
-curl -fsS 'http://localhost:8081/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01'
+curl -fsS 'http://localhost:8082/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01'
 ```
 
 После обработки сообщения SQL возвращает одну строку с 1260 и 302 кВт·ч. API возвращает те же значения и `count = 1`
@@ -77,7 +77,7 @@ ch 1 --query "SELECT
 ch 1 --query "SELECT realty_id, invoice_deadline, count() AS payments
     FROM fact_payments_dist GROUP BY realty_id, invoice_deadline
     HAVING payments > 1 ORDER BY realty_id, invoice_deadline LIMIT 5"
-curl -fsS 'http://localhost:8081/realty/1/payments?limit=1&offset=0'
+curl -fsS 'http://localhost:8082/realty/1/payments?limit=1&offset=0'
 ```
 
 После схождения реплик счётчики внутри каждого шарда совпадают, а Kafka показывает лаг 0 для шести групп. Сумма платежей находится между 0 и суммой начислений, и в выборке есть счета с двумя платежами. В Grafana панель потребления показывает 36 месяцев. Расход считается по приращениям показаний одного счётчика, поэтому первая запись нового счётчика начинает новую последовательность. В панели собираемости платежи относятся к месяцу счёта по его сроку оплаты
